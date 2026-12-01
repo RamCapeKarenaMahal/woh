@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07111f" />
+  <title>WheelMix — Wheel of Names & Group Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
+          colors: { ink: '#07111f', mist: '#eff6ff', neon: '#53e6c3' }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      --bg: #07111f;
+      --bg-2: #0b1830;
+      --panel: rgba(15, 30, 53, .78);
+      --panel-strong: rgba(16, 34, 61, .94);
+      --line: rgba(155, 187, 226, .15);
+      --muted: #8da0be;
+      --text: #eff6ff;
+      --mint: #53e6c3;
+      --blue: #76a8ff;
+      --orange: #ffad64;
+      --pink: #fa7dbb;
+      --radius: 20px;
+    }
+    * { box-sizing: border-box; }
+    html { min-width: 320px; background: var(--bg); }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: radial-gradient(circle at 72% -10%, rgba(67, 111, 199, .26), transparent 32rem),
+                  radial-gradient(circle at 5% 20%, rgba(35, 164, 143, .12), transparent 26rem),
+                  linear-gradient(135deg, var(--bg), var(--bg-2));
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .18;
+      background-image: linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+      background-size: 32px 32px;
+      mask-image: linear-gradient(to bottom, black, transparent 85%);
+    }
+    button, input, textarea, select { font: inherit; }
+    button { cursor: pointer; }
+    .glass { background: var(--panel); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.04); backdrop-filter: blur(18px); }
+    .glass-strong { background: var(--panel-strong); border: 1px solid var(--line); box-shadow: 0 24px 80px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.05); backdrop-filter: blur(20px); }
+    .eyebrow { letter-spacing: .18em; text-transform: uppercase; font-size: 10px; font-weight: 800; color: var(--mint); }
+    .muted { color: var(--muted); }
+    .btn { transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0) scale(.98); }
+    .btn-primary { color: #052018; background: linear-gradient(135deg, var(--mint), #8af1d8); box-shadow: 0 10px 26px rgba(83,230,195,.18); }
+    .btn-primary:hover { box-shadow: 0 14px 34px rgba(83,230,195,.27); }
+    .btn-quiet { background: rgba(255,255,255,.055); border: 1px solid var(--line); color: var(--text); }
+    .btn-quiet:hover { background: rgba(255,255,255,.10); border-color: rgba(155,187,226,.28); }
+    .field { width: 100%; color: var(--text); background: rgba(3, 12, 27, .42); border: 1px solid var(--line); border-radius: 12px; outline: none; transition: border .18s ease, box-shadow .18s ease; }
+    .field:focus { border-color: rgba(83,230,195,.68); box-shadow: 0 0 0 3px rgba(83,230,195,.10); }
+    .field::placeholder { color: #5e718e; }
+    .label { display: block; color: #a9bad3; font-size: 11px; font-weight: 700; margin-bottom: 7px; }
+    .tab { color: #8da0be; border-bottom: 2px solid transparent; transition: color .18s ease, border .18s ease; }
+    .tab.active { color: var(--text); border-color: var(--mint); }
+    .range { accent-color: var(--mint); }
+    .dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; box-shadow: 0 0 0 3px rgba(255,255,255,.06); }
+    .scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
+    .scrollbar::-webkit-scrollbar-thumb { background: rgba(141,160,190,.25); border-radius: 8px; }
+    .scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .wheel-shell { position: relative; width: min(100%, 590px); aspect-ratio: 1; display: grid; place-items: center; }
+    #wheelCanvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 24px 34px rgba(0,0,0,.3)); }
+    .wheel-glow { position: absolute; inset: 10%; border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 0 90px rgba(83,230,195,.09); }
+    .pointer { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 35px solid var(--mint); filter: drop-shadow(0 5px 8px rgba(0,0,0,.42)); z-index: 3; }
+    .pointer::after { content: ''; position: absolute; left: -10px; top: -33px; width: 20px; height: 8px; background: #d5fff3; border-radius: 99px; }
+    .center-cap { position: absolute; width: 74px; height: 74px; border-radius: 50%; background: radial-gradient(circle at 30% 28%, #c0fff1, var(--mint) 35%, #22a787 100%); box-shadow: 0 7px 22px rgba(0,0,0,.35), inset 0 2px 4px rgba(255,255,255,.6); border: 6px solid rgba(6,19,34,.72); z-index: 2; }
+    .center-cap span { display: block; width: 20px; height: 20px; border-radius: 50%; margin: 19px auto; background: #073326; opacity: .75; }
+    .stats-pill { border: 1px solid var(--line); background: rgba(255,255,255,.04); }
+    .color-swatch { width: 22px; height: 22px; border-radius: 7px; border: 1px solid rgba(255,255,255,.2); cursor: pointer; }
+    .color-swatch.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--mint); }
+    .toast { animation: toastIn .28s ease both; }
+    @keyframes toastIn { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .modal-backdrop { background: rgba(2,8,18,.74); backdrop-filter: blur(8px); }
+    .modal-card { animation: modalIn .3s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes modalIn { from { opacity: 0; transform: translateY(20px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    .winner-burst { position: relative; }
+    .winner-burst::before, .winner-burst::after { content: ''; position: absolute; border-radius: 999px; border: 1px solid rgba(83,230,195,.28); inset: -18px; animation: pulse 1.8s ease-out infinite; }
+    .winner-burst::after { inset: -34px; animation-delay: .55s; }
+    @keyframes pulse { 0% { opacity: .75; transform: scale(.82); } 100% { opacity: 0; transform: scale(1.12); } }
+    .group-card { animation: cardIn .38s ease both; }
+    @keyframes cardIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    #confettiCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 80; }
+    .range-value { min-width: 36px; text-align: right; color: var(--mint); font-weight: 800; }
+    .empty-state { border: 1px dashed rgba(141,160,190,.26); background: rgba(255,255,255,.02); }
+    @media (max-width: 1100px) { .app-grid { grid-template-columns: 290px minmax(0,1fr); } }
+    @media (max-width: 860px) { .app-grid { grid-template-columns: 1fr; } .sidebar { position: static !important; max-height: none !important; } .main-grid { grid-template-columns: 1fr; } .wheel-shell { max-width: 510px; margin: 0 auto; } }
+    @media (max-width: 600px) { .page { padding: 16px !important; } .header-title { font-size: 30px !important; } .top-actions { width: 100%; } .top-actions > button { flex: 1; } .wheel-shell { width: min(100%, 430px); } .center-cap { width: 58px; height: 58px; border-width: 5px; } .center-cap span { margin: 14px auto; } .pointer { border-left-width: 14px; border-right-width: 14px; border-top-width: 29px; } }
+  </style>
+</head>
+<body>
+  <canvas id="confettiCanvas"></canvas>
+  <div id="toastRoot" class="fixed bottom-5 right-5 z-[100] flex w-[min(360px,calc(100vw-40px))] flex-col gap-3"></div>
+
+  <div class="page mx-auto max-w-[1600px] px-7 py-6 lg:px-10 lg:py-8">
+    <header class="mb-7 flex flex-wrap items-end justify-between gap-5">
+      <div>
+        <div class="mb-3 flex items-center gap-3">
+          <div class="grid h-10 w-10 place-items-center rounded-2xl border border-emerald-200/20 bg-emerald-300/10 text-emerald-200 shadow-[0_0_30px_rgba(83,230,195,.12)]">
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m12 3 2.2 6.2L21 12l-6.8 2.8L12 21l-2.2-6.2L3 12l6.8-2.8L12 3Z"/><circle cx="12" cy="12" r="2"/></svg>
+          </div>
+          <span class="eyebrow">WheelMix Studio</span>
+        </div>
+        <h1 id="appTitle" class="header-title text-4xl font-black tracking-[-.04em] text-white md:text-5xl">Wheel of Names <span class="text-emerald-300">&amp;</span> Groups</h1>
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-slate-400">Putar roda untuk memilih nama secara acak, atau bagi peserta menjadi kelompok dengan satu klik.</p>
+      </div>
+      <div class="top-actions flex gap-2">
+        <button id="fullscreenBtn" class="btn btn-quiet flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M21 16v5h-5"/></svg><span>Layar penuh</span></button>
+        <button id="resetBtn" class="btn btn-quiet flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v6h6"/></svg><span>Reset demo</span></button>
+      </div>
+    </header>
+
+    <div class="app-grid grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <aside class="sidebar glass-strong sticky top-5 max-h-[calc(100vh-40px)] overflow-y-auto rounded-[24px] p-5 scrollbar">
+        <div class="mb-5 flex items-center justify-between">
+          <div><div class="eyebrow mb-1">Workspace</div><h2 class="text-lg font-extrabold">Daftar peserta</h2></div>
+          <div id="nameCountPill" class="stats-pill rounded-full px-3 py-1 text-xs font-extrabold text-emerald-200">12 nama</div>
+        </div>
+
+        <label class="label" for="namesInput">Nama, satu baris satu peserta</label>
+        <textarea id="namesInput" class="field scrollbar mb-2 min-h-[170px] resize-y p-3 text-sm leading-6" placeholder="Satu nama per baris..."></textarea>
+        <div class="mb-4 flex items-center justify-between gap-2 text-[11px]">
+          <span id="inputHint" class="muted">Perubahan tersimpan otomatis di sesi ini.</span>
+          <button id="clearNamesBtn" class="font-bold text-rose-300 hover:text-rose-200">Kosongkan</button>
+        </div>
+
+        <div class="mb-5 grid grid-cols-2 gap-2">
+          <button id="importBtn" class="btn btn-quiet flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V3m0 0L7 8m5-5 5 5M4 14v5h16v-5"/></svg>Import</button>
+          <button id="exportNamesBtn" class="btn btn-quiet flex items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v13m0 0 5-5m-5 5-5-5M4 14v5h16v-5"/></svg>Export</button>
+        </div>
+        <input id="fileInput" class="hidden" type="file" accept=".txt,.csv,text/plain,text/csv" />
+
+        <div class="mb-5 border-t border-white/10 pt-5">
+          <div class="mb-3 flex items-center justify-between"><h3 class="text-sm font-extrabold">Warna kelompok</h3><button id="randomizeGroupsBtn" class="text-[11px] font-bold text-emerald-300 hover:text-emerald-200">Acak warna</button></div>
+          <div id="groupLegend" class="grid grid-cols-2 gap-2"></div>
+          <div id="nameRoster" class="scrollbar mt-3 max-h-[190px] space-y-1 overflow-y-auto pr-1"></div>
+          <p class="mt-3 text-[11px] leading-5 text-slate-500">Pilih swatch di samping nama untuk mengganti grup. Warna ikut terbawa saat posisi roda diacak.</p>
+        </div>
+
+        <div class="mb-5 border-t border-white/10 pt-5">
+          <div class="mb-3 flex items-center justify-between"><h3 class="text-sm font-extrabold">Preset cepat</h3><button id="savePresetBtn" class="text-[11px] font-bold text-emerald-300 hover:text-emerald-200">+ Simpan</button></div>
+          <div id="presetList" class="space-y-2"></div>
+          <div id="presetEmpty" class="rounded-xl bg-white/[.03] px-3 py-3 text-[11px] leading-5 text-slate-500">Belum ada preset tersimpan.</div>
+        </div>
+
+        <div class="border-t border-white/10 pt-5">
+          <div class="mb-3 flex items-center justify-between"><h3 class="text-sm font-extrabold">Pengaturan sesi</h3><span class="dot bg-emerald-300"></span></div>
+          <label class="label" for="titleInput">Judul acara</label>
+          <input id="titleInput" class="field mb-3 px-3 py-2.5 text-sm" value="Wheel of Names & Groups" />
+          <label class="label" for="bgSelect">Nuansa latar</label>
+          <select id="bgSelect" class="field mb-3 px-3 py-2.5 text-sm"><option value="midnight">Midnight · biru gelap</option><option value="forest">Forest · hijau teal</option><option value="plum">Plum · ungu malam</option><option value="sunset">Sunset · amber hangat</option></select>
+          <label class="label" for="durationSelect">Durasi putaran</label>
+          <select id="durationSelect" class="field px-3 py-2.5 text-sm"><option value="3000">3 detik · cepat</option><option value="5000" selected>5 detik · seimbang</option><option value="10000">10 detik · dramatis</option></select>
+        </div>
+      </aside>
+
+      <main class="min-w-0">
+        <div class="mb-5 flex items-center justify-between border-b border-white/10">
+          <div class="flex gap-6">
+            <button class="tab active pb-3 text-sm font-extrabold" data-tab="wheel">Wheel Spinner</button>
+            <button class="tab pb-3 text-sm font-extrabold" data-tab="groups">Group Generator</button>
+          </div>
+          <div class="mb-2 hidden items-center gap-2 text-[11px] text-slate-500 sm:flex"><span class="dot bg-emerald-300"></span><span id="statusText">Siap diputar</span></div>
+        </div>
+
+        <section id="wheelTab" class="tab-panel">
+          <div class="main-grid grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+            <div class="glass-strong rounded-[24px] p-5 md:p-7">
+              <div class="mb-4 flex flex-wrap items-start justify-between gap-3"><div><div class="eyebrow mb-1">Random picker</div><h2 class="text-2xl font-black tracking-tight">Siapa yang terpilih?</h2></div><div class="stats-pill rounded-xl px-3 py-2 text-right"><div class="text-[10px] uppercase tracking-[.14em] text-slate-500">Peserta aktif</div><div id="activeCount" class="text-lg font-black text-emerald-200">12</div></div></div>
+              <div class="wheel-shell mx-auto my-5"><div class="pointer"></div><canvas id="wheelCanvas" width="800" height="800" aria-label="Roda pemilih nama"></canvas><div class="wheel-glow"></div><div class="center-cap"><span></span></div></div>
+              <div class="mt-4 flex flex-wrap items-center justify-center gap-3"><button id="spinBtn" class="btn btn-primary flex min-w-[210px] items-center justify-center gap-3 rounded-2xl px-6 py-4 text-sm font-black"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="3"/></svg><span>Putar roda</span></button><button id="shuffleBtn" class="btn btn-quiet flex items-center gap-2 rounded-2xl px-5 py-4 text-sm font-bold"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h4c4 0 6 10 10 10h4m-4-13h4v4M3 17h4c1.5 0 2.5-.8 3.4-1.8M17 7h4V3"/></svg>Acak posisi</button></div>
+              <div class="mt-4 flex items-center justify-center gap-2 text-xs text-slate-500"><span>Tip:</span><span class="text-slate-400">Gunakan layar penuh untuk presentasi kelas atau event.</span></div>
+            </div>
+
+            <aside class="glass rounded-[24px] p-5">
+              <div class="mb-5 flex items-center justify-between"><div><div class="eyebrow mb-1">Recent picks</div><h2 class="text-lg font-extrabold">Riwayat pemenang</h2></div><button id="clearHistoryBtn" class="rounded-lg p-2 text-slate-500 hover:bg-white/5 hover:text-rose-300" title="Hapus riwayat"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>
+              <div id="historyList" class="max-h-[445px] space-y-2 overflow-y-auto pr-1 scrollbar"></div>
+              <div id="historyEmpty" class="empty-state rounded-2xl px-4 py-8 text-center"><div class="mx-auto mb-3 grid h-10 w-10 place-items-center rounded-full bg-white/5 text-slate-500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 8v4l2.5 2.5M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"/></svg></div><p class="text-xs font-bold text-slate-400">Belum ada pemenang</p><p class="mt-1 text-[11px] text-slate-600">Hasil putaran akan muncul di sini.</p></div>
+              <div class="mt-5 border-t border-white/10 pt-4"><div class="flex items-center justify-between text-[11px]"><span class="text-slate-500">Efek suara</span><button id="soundToggle" class="relative h-6 w-11 rounded-full bg-emerald-300/25 transition"><span class="absolute left-[22px] top-1 h-4 w-4 rounded-full bg-emerald-200 shadow-sm transition"></span></button></div></div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="groupsTab" class="tab-panel hidden">
+          <div class="glass-strong rounded-[24px] p-5 md:p-7">
+            <div class="mb-6 flex flex-wrap items-end justify-between gap-4"><div><div class="eyebrow mb-1">Instant allocation</div><h2 class="text-2xl font-black tracking-tight">Bagi jadi kelompok</h2><p class="mt-1 text-sm text-slate-400">Acak peserta secara fair tanpa perlu memutar roda.</p></div><div class="flex gap-2"><button id="copyGroupsBtn" class="btn btn-quiet flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy hasil</button><button id="exportGroupsBtn" class="btn btn-quiet flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v13m0 0 5-5m-5 5-5-5M4 14v5h16v-5"/></svg>Export</button></div></div>
+            <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+              <div><label class="label" for="groupNamesInput">Daftar peserta untuk dibagi</label><textarea id="groupNamesInput" class="field scrollbar min-h-[260px] resize-y p-4 text-sm leading-7" placeholder="Satu nama per baris..."></textarea><div class="mt-2 flex items-center justify-between text-[11px]"><span id="groupInputCount" class="text-slate-500">0 peserta</span><button id="syncGroupInputBtn" class="font-bold text-emerald-300 hover:text-emerald-200">Gunakan daftar roda</button></div></div>
+              <div class="rounded-2xl border border-white/10 bg-white/[.025] p-4"><div class="mb-4 text-sm font-extrabold">Aturan pembagian</div><div class="space-y-3"><label class="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[.025] p-3"><input class="mt-1 accent-emerald-300" type="radio" name="ruleMode" value="count" checked><span><span class="block text-xs font-bold">Jumlah kelompok</span><span class="mt-1 block text-[11px] leading-5 text-slate-500">Bagi menjadi beberapa kelompok seimbang.</span></span></label><label class="flex cursor-pointer items-start gap-3 rounded-xl border border-white/10 bg-white/[.025] p-3"><input class="mt-1 accent-emerald-300" type="radio" name="ruleMode" value="size"><span><span class="block text-xs font-bold">Batas anggota</span><span class="mt-1 block text-[11px] leading-5 text-slate-500">Tentukan minimal dan maksimal anggota.</span></span></label></div><div id="countRule" class="mt-4"><label class="label" for="groupCountInput">Jumlah kelompok</label><input id="groupCountInput" class="field px-3 py-2.5 text-sm" type="number" min="1" max="24" value="4"></div><div id="sizeRule" class="mt-4 hidden grid grid-cols-2 gap-2"><div><label class="label" for="minSizeInput">Minimal</label><input id="minSizeInput" class="field px-3 py-2.5 text-sm" type="number" min="0" value="2"></div><div><label class="label" for="maxSizeInput">Maksimal</label><input id="maxSizeInput" class="field px-3 py-2.5 text-sm" type="number" min="1" value="4"></div></div><button id="generateGroupsBtn" class="btn btn-primary mt-5 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-black"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 12h16M4 19h16"/><circle cx="8" cy="5" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="19" r="2" fill="currentColor"/></svg>Generate kelompok</button></div>
+            </div>
+            <div class="mt-8 border-t border-white/10 pt-6"><div class="mb-4 flex items-center justify-between"><div><div class="eyebrow mb-1">Output</div><h3 class="text-lg font-extrabold">Hasil pembagian</h3></div><div id="groupResultMeta" class="text-xs text-slate-500">Belum dibuat</div></div><div id="groupResults" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"></div><div id="groupEmpty" class="empty-state rounded-2xl px-5 py-12 text-center"><div class="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-emerald-300/10 text-emerald-300"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 6.5 12 3l7 3.5v8L12 21l-7-3.5v-8Z"/><path d="M5 6.5 12 10l7-3.5M12 10v11"/></svg></div><p class="text-sm font-bold text-slate-300">Siap mengatur kelompok</p><p class="mt-1 text-xs text-slate-500">Atur rule di samping, lalu tekan Generate kelompok.</p></div></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <footer class="mt-8 flex flex-wrap items-center justify-between gap-3 px-1 text-[11px] text-slate-600"><span>WheelMix Studio · berjalan lokal di browser Anda</span><span>Canvas wheel · Fisher-Yates · Web Audio API</span></footer>
+  </div>
+
+  <div id="winnerModal" class="modal-backdrop fixed inset-0 z-[90] hidden items-center justify-center p-5">
+    <div class="modal-card glass-strong relative w-full max-w-[420px] overflow-hidden rounded-[28px] p-7 text-center"><div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-transparent via-emerald-300 to-transparent"></div><div class="eyebrow mb-5">Winner selected</div><div class="winner-burst mx-auto mb-7 grid h-24 w-24 place-items-center rounded-full bg-emerald-300/10"><div id="winnerInitial" class="text-4xl font-black text-emerald-200">A</div></div><div class="text-xs uppercase tracking-[.2em] text-slate-500">Selamat kepada</div><h2 id="winnerName" class="mt-2 text-4xl font-black tracking-tight text-white">Nama</h2><p class="mt-3 text-sm leading-6 text-slate-400">Simpan pemenang dalam daftar, atau keluarkan agar tidak terpilih lagi.</p><div class="mt-7 grid grid-cols-2 gap-3"><button id="keepWinnerBtn" class="btn btn-quiet rounded-xl px-4 py-3 text-xs font-bold">Tetap simpan</button><button id="removeWinnerBtn" class="btn btn-primary rounded-xl px-4 py-3 text-xs font-black">Remove winner</button></div><button id="closeModalBtn" class="mt-4 text-[11px] font-bold text-slate-500 hover:text-slate-300">Tutup</button></div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+  const palette = ['#53e6c3','#76a8ff','#ffad64','#fa7dbb','#c29bff','#f6db67','#63d5e6','#ff7f7f'];
+  const groupNames = ['Alpha','Beta','Gamma','Delta','Epsilon','Zeta','Eta','Theta'];
+  const backgrounds = {
+    midnight: ['#07111f','#0b1830'], forest: ['#061b1c','#0b2930'], plum: ['#160d25','#241039'], sunset: ['#21100c','#2d1b16']
+  };
+  const demoNames = ['Alya Putri','Bima Pratama','Citra Lestari','Daffa Rizky','Eka Saputra','Fira Anjani','Gilang Maulana','Hana Salsabila','Indra Wijaya','Jihan Aulia','Kevin Ramadhan','Larasati Dewi'];
+  const $ = (id) => document.getElementById(id);
+  const qs = (selector) => document.querySelector(selector);
+  const qsa = (selector) => [...document.querySelectorAll(selector)];
+  let names = demoNames.map((name, i) => ({ id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${i}`, name, group: i % 4, color: palette[i % 4] }));
+  let history = [];
+  let presets = JSON.parse(localStorage.getItem('wheelmix-presets') || '[]');
+  let groupResults = [];
+  let rotation = 0;
+  let spinning = false;
+  let lastWinnerIndex = -1;
+  let soundOn = true;
+  let audioCtx = null;
+  let confettiFrame = null;
+  let sessionTitle = 'Wheel of Names & Groups';
+
+  function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c])); }
+  function showToast(message, tone = 'default') {
+    const el = document.createElement('div');
+    el.className = `toast glass-strong flex items-start gap-3 rounded-2xl px-4 py-3 text-xs ${tone === 'success' ? 'border-emerald-300/30' : tone === 'warn' ? 'border-amber-300/30' : ''}`;
+    el.innerHTML = `<div class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full ${tone === 'success' ? 'bg-emerald-300/15 text-emerald-200' : tone === 'warn' ? 'bg-amber-300/15 text-amber-200' : 'bg-white/10 text-slate-300'}"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4m0 4h.01"/><circle cx="12" cy="12" r="9"/></svg></div><span class="leading-6 text-slate-200">${escapeHtml(message)}</span>`;
+    $('toastRoot').appendChild(el); setTimeout(() => el.remove(), 3200);
+  }
+  function normalizeLines(value) { return value.split(/\r?\n/).map(v => v.trim()).filter(Boolean); }
+  function updateNameTextarea() { $('namesInput').value = names.map(n => n.name).join('\n'); }
+  function namesToText(list = names) { return list.map(n => n.name).join('\n'); }
+  function groupColor(group) { return palette[group % palette.length]; }
+  function groupLabel(group) { return groupNames[group % groupNames.length]; }
+  function syncNamesFromTextarea() {
+    const incoming = normalizeLines($('namesInput').value);
+    const oldByName = new Map(names.map(n => [n.name.toLowerCase(), n]));
+    names = incoming.map((name, i) => { const old = oldByName.get(name.toLowerCase()); return old ? { ...old, name } : { id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${i}`, name, group: i % 4, color: groupColor(i % 4) }; });
+    renderAll();
+  }
+  function syncGroupInput() { $('groupNamesInput').value = namesToText(); updateGroupInputCount(); }
+  function updateGroupInputCount() { $('groupInputCount').textContent = `${normalizeLines($('groupNamesInput').value).length} peserta`; }
+  function renderLegend() {
+    const groups = [...new Set(names.map(n => n.group))].sort((a,b) => a-b);
+    $('groupLegend').innerHTML = groups.length ? groups.map(g => `<div class="flex items-center gap-2 rounded-lg bg-white/[.035] px-2.5 py-2"><span class="dot" style="background:${groupColor(g)}"></span><span class="truncate text-[11px] font-bold text-slate-300">${escapeHtml(groupLabel(g))}</span><span class="ml-auto text-[10px] text-slate-500">${names.filter(n=>n.group===g).length}</span></div>`).join('') : '<div class="col-span-2 text-[11px] text-slate-500">Belum ada nama.</div>';
+    $('nameRoster').innerHTML = names.length ? names.map((person, i) => `<div class="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-white/[.04]"><span class="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-400">${escapeHtml(person.name)}</span><div class="flex shrink-0 gap-1">${palette.slice(0,4).map((color, group) => `<button class="color-swatch ${person.group===group ? 'active' : ''}" style="background:${color}" data-name-index="${i}" data-set-group="${group}" title="${escapeHtml(groupLabel(group))}"></button>`).join('')}</div></div>`).join('') : '<div class="py-2 text-[11px] text-slate-500">Belum ada nama untuk diatur.</div>';
+  }
+  function renderPresets() {
+    $('presetEmpty').classList.toggle('hidden', presets.length > 0);
+    $('presetList').innerHTML = presets.map((p, i) => `<div class="group flex items-center gap-2 rounded-xl border border-white/10 bg-white/[.03] px-3 py-2"><button class="min-w-0 flex-1 truncate text-left text-xs font-bold text-slate-300 hover:text-white" data-load-preset="${i}">${escapeHtml(p.name)} <span class="font-normal text-slate-600">· ${p.names.length}</span></button><button class="p-1 text-slate-600 opacity-0 transition group-hover:opacity-100 hover:text-rose-300" data-delete-preset="${i}" title="Hapus preset"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`).join('');
+  }
+  function renderHistory() {
+    const has = history.length > 0; $('historyEmpty').classList.toggle('hidden', has);
+    $('historyList').innerHTML = history.map((h, i) => `<div class="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[.035] px-3 py-3"><div class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-xs font-black" style="background:${h.color}22;color:${h.color}">${escapeHtml(h.name.charAt(0).toUpperCase())}</div><div class="min-w-0 flex-1"><div class="truncate text-xs font-bold text-slate-200">${escapeHtml(h.name)}</div><div class="mt-0.5 text-[10px] text-slate-500">${escapeHtml(h.time)}</div></div><span class="text-[10px] font-bold text-slate-600">#${history.length - i}</span></div>`).join('');
+  }
+  function renderCounts() { $('nameCountPill').textContent = `${names.length} nama`; $('activeCount').textContent = names.length; }
+  function renderAll() { updateNameTextarea(); renderCounts(); renderLegend(); drawWheel(); renderHistory(); renderPresets(); if (!$('groupNamesInput').value.trim()) syncGroupInput(); else updateGroupInputCount(); }
+  function resizeCanvas() { const canvas = $('wheelCanvas'); const rect = canvas.getBoundingClientRect(); const dpr = window.devicePixelRatio || 1; const size = Math.max(240, Math.floor(rect.width * dpr)); if (canvas.width !== size || canvas.height !== size) { canvas.width = size; canvas.height = size; } }
+  function drawWheel() {
+    const canvas = $('wheelCanvas'); resizeCanvas(); const ctx = canvas.getContext('2d'); const size = canvas.width; const cx = size/2; const cy = size/2; const radius = size * .43; ctx.clearRect(0,0,size,size);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(rotation); const total = names.length; const slice = total ? Math.PI*2/total : Math.PI*2;
+    if (!total) { ctx.beginPath(); ctx.arc(0,0,radius,0,Math.PI*2); ctx.fillStyle='#16263e'; ctx.fill(); ctx.restore(); return; }
+    names.forEach((person, i) => { const a0 = i*slice - Math.PI/2; const a1 = a0 + slice; ctx.beginPath(); ctx.moveTo(0,0); ctx.arc(0,0,radius,a0,a1); ctx.closePath(); const color = person.color || groupColor(person.group); ctx.fillStyle = color; ctx.globalAlpha = .94; ctx.fill(); ctx.globalAlpha = 1; ctx.strokeStyle='rgba(6,17,31,.75)'; ctx.lineWidth = Math.max(2, size*.004); ctx.stroke();
+      const mid = a0 + slice/2; ctx.save(); ctx.rotate(mid); ctx.translate(radius*.69,0); ctx.rotate(Math.PI/2); let fontSize = Math.max(8, Math.min(14, size / (total > 16 ? 42 : 36))); ctx.font = `800 ${fontSize}px Inter, sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#06131e'; const maxChars = total > 18 ? 8 : total > 12 ? 10 : 14; const label = person.name.length > maxChars ? `${person.name.slice(0,maxChars-1)}…` : person.name; ctx.fillText(label,0,0); ctx.restore();
+    }); ctx.beginPath(); ctx.arc(0,0,radius,0,Math.PI*2); ctx.strokeStyle='rgba(255,255,255,.45)'; ctx.lineWidth=Math.max(3,size*.009); ctx.stroke(); ctx.restore();
+  }
+  function fisherYates(list) { const arr = [...list]; for (let i=arr.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]]; } return arr; }
+  function ensureAudio() { if (!soundOn) return null; if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; }
+  function tone(freq=440, duration=.06, type='sine', gain=.035) { const ac = ensureAudio(); if (!ac) return; const osc=ac.createOscillator(); const g=ac.createGain(); osc.type=type; osc.frequency.value=freq; g.gain.setValueAtTime(gain, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime+duration); osc.connect(g); g.connect(ac.destination); osc.start(); osc.stop(ac.currentTime+duration); }
+  function celebrateSound() { tone(523,.14,'sine',.05); setTimeout(()=>tone(659,.14,'sine',.05),110); setTimeout(()=>tone(784,.22,'sine',.06),220); }
+  function burstConfetti() {
+    const canvas=$('confettiCanvas'); const ctx=canvas.getContext('2d'); const dpr=window.devicePixelRatio||1; canvas.width=innerWidth*dpr; canvas.height=innerHeight*dpr; ctx.scale(dpr,dpr); const pieces=Array.from({length:100},()=>({x:innerWidth/2+(Math.random()-.5)*90,y:innerHeight*.33+(Math.random()-.5)*30,vx:(Math.random()-.5)*9,vy:Math.random()*-8-4,size:Math.random()*7+3,rot:Math.random()*6,color:palette[Math.floor(Math.random()*palette.length)],life:0})); cancelAnimationFrame(confettiFrame); const start=performance.now(); function frame(now){ ctx.clearRect(0,0,innerWidth,innerHeight); pieces.forEach(p=>{p.life+=16;p.x+=p.vx;p.vy+=.17;p.y+=p.vy;p.rot+=.12;ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.globalAlpha=Math.max(0,1-p.life/2100);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*.55);ctx.restore();}); if(now-start<2200) confettiFrame=requestAnimationFrame(frame); else ctx.clearRect(0,0,innerWidth,innerHeight); } confettiFrame=requestAnimationFrame(frame);
+  }
+  function spin() {
+    if (spinning) return; if (!names.length) { showToast('Tambahkan minimal satu nama untuk memutar roda.', 'warn'); return; }
+    spinning=true; $('spinBtn').disabled=true; $('spinBtn').classList.add('opacity-60'); $('statusText').textContent='Roda sedang berputar…'; ensureAudio(); const winnerIndex=Math.floor(Math.random()*names.length); lastWinnerIndex=winnerIndex; const slice=Math.PI*2/names.length; const pointer=-Math.PI/2; const desired=pointer-(winnerIndex*slice+slice/2); const delta=((desired-rotation)%(Math.PI*2)+Math.PI*2)%(Math.PI*2); const target=rotation+(Math.PI*2*(5+Math.floor(Math.random()*3)))+delta; const start=rotation; const duration=Number($('durationSelect').value); const started=performance.now(); let lastTick=-1;
+    function animate(now){ const t=Math.min(1,(now-started)/duration); const ease=1-Math.pow(1-t,4); rotation=start+(target-start)*ease; drawWheel(); const tick=Math.floor((rotation-start)/(slice*.82)); if(tick!==lastTick){tone(150+((tick%4)*55),.035,'square',.018);lastTick=tick;} if(t<1){requestAnimationFrame(animate);} else { rotation=target%(Math.PI*2); drawWheel(); spinning=false; $('spinBtn').disabled=false; $('spinBtn').classList.remove('opacity-60'); $('statusText').textContent='Pemenang terpilih'; openWinner(names[winnerIndex]); } } requestAnimationFrame(animate);
+  }
+  function openWinner(winner) { if (!winner) return; $('winnerName').textContent=winner.name; $('winnerInitial').textContent=winner.name.charAt(0).toUpperCase(); $('winnerModal').classList.remove('hidden'); $('winnerModal').classList.add('flex'); celebrateSound(); burstConfetti(); }
+  function closeWinner() { $('winnerModal').classList.add('hidden'); $('winnerModal').classList.remove('flex'); }
+  function recordWinner(remove=false) { const winner=names[lastWinnerIndex]; if (!winner) { closeWinner(); return; } history.unshift({name:winner.name,color:winner.color||groupColor(winner.group),time:new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short'}).format(new Date())}); if(remove){names.splice(lastWinnerIndex,1); updateNameTextarea(); syncGroupInput();} renderAll(); closeWinner(); showToast(remove ? `${winner.name} dihapus dari daftar.` : `${winner.name} disimpan di riwayat.`, 'success'); $('statusText').textContent=remove?'Pemenang dihapus':'Siap diputar lagi'; }
+  function shuffleNames() { if(spinning||names.length<2)return; names=fisherYates(names); rotation=0; renderAll(); showToast('Posisi nama di roda sudah diacak.','success'); }
+  function renderGroupResults() { $('groupEmpty').classList.toggle('hidden',groupResults.length>0); $('groupResultMeta').textContent=groupResults.length?`${groupResults.length} kelompok · ${groupResults.reduce((s,g)=>s+g.members.length,0)} peserta`:'Belum dibuat'; $('groupResults').innerHTML=groupResults.map((g,i)=>`<article class="group-card rounded-2xl border border-white/10 bg-white/[.035] p-4" style="animation-delay:${i*60}ms"><div class="mb-3 flex items-center justify-between"><div class="flex items-center gap-2"><span class="grid h-7 w-7 place-items-center rounded-lg text-xs font-black" style="background:${g.color}25;color:${g.color}">${String(i+1).padStart(2,'0')}</span><h4 class="text-sm font-extrabold">${escapeHtml(g.name)}</h4></div><span class="rounded-full px-2 py-1 text-[10px] font-black" style="background:${g.color}18;color:${g.color}">${g.members.length} orang</span></div><div class="space-y-1.5">${g.members.map(member=>`<div class="flex items-center gap-2 text-xs text-slate-300"><span class="h-1.5 w-1.5 rounded-full" style="background:${g.color}"></span>${escapeHtml(member)}</div>`).join('')}</div></article>`).join(''); }
+  function generateGroups() { const list=normalizeLines($('groupNamesInput').value); if(!list.length){showToast('Isi daftar peserta terlebih dahulu.','warn');return;} let shuffled=fisherYates(list); const mode=qs('input[name="ruleMode"]:checked').value; let count; if(mode==='count'){count=Math.max(1,Math.min(24,Number($('groupCountInput').value)||1)); count=Math.min(count,shuffled.length);} else {const min=Math.max(0,Number($('minSizeInput').value)||0); const max=Math.max(1,Number($('maxSizeInput').value)||1); if(min>max){showToast('Minimal anggota tidak boleh lebih besar dari maksimal.','warn');return;} count=Math.max(1,Math.ceil(shuffled.length/max)); if(min && Math.floor(shuffled.length/count)<min){count=Math.max(1,Math.floor(shuffled.length/min));} count=Math.min(count,shuffled.length);}
+    const buckets=Array.from({length:count},()=>[]); shuffled.forEach((person,i)=>buckets[i%count].push(person)); groupResults=buckets.map((members,i)=>({name:`Kelompok ${String.fromCharCode(65+i)}`,members,color:palette[i%palette.length]})); renderGroupResults(); showToast(`${count} kelompok berhasil dibuat secara acak.`,'success'); }
+  function groupText() { return groupResults.map(g=>`${g.name} (${g.members.length}):\n${g.members.map(m=>`- ${m}`).join('\n')}`).join('\n\n'); }
+  function download(filename, content, type='text/plain') { const blob=new Blob([content],{type}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=filename; a.click(); URL.revokeObjectURL(url); }
+  function savePreset() { const name=prompt('Nama preset:', `Preset ${presets.length+1}`); if(!name)return; presets.unshift({name:name.trim(),names:names.map(n=>({name:n.name,group:n.group,color:n.color})),savedAt:Date.now()}); localStorage.setItem('wheelmix-presets',JSON.stringify(presets)); renderPresets(); showToast('Preset berhasil disimpan.','success'); }
+  function applyPreset(index) { const p=presets[index]; if(!p)return; names=p.names.map((n,i)=>({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${i}`,...n,color:n.color||groupColor(n.group)})); rotation=0; syncGroupInput(); renderAll(); showToast(`Preset “${p.name}” dimuat.`,'success'); }
+  function setBackground(key) { const [a,b]=backgrounds[key]||backgrounds.midnight; document.documentElement.style.setProperty('--bg',a); document.documentElement.style.setProperty('--bg-2',b); }
+  function bindEvents() {
+    $('namesInput').addEventListener('input',()=>{ clearTimeout(window._nameTimer); window._nameTimer=setTimeout(syncNamesFromTextarea,250); }); $('groupNamesInput').addEventListener('input',updateGroupInputCount); $('nameRoster').addEventListener('click',e=>{const swatch=e.target.closest('[data-set-group]');if(!swatch)return;const index=Number(swatch.dataset.nameIndex);const group=Number(swatch.dataset.setGroup);if(!names[index])return;names[index].group=group;names[index].color=groupColor(group);renderAll();showToast(`${names[index].name} masuk ${groupLabel(group)}.`,'success');});
+    $('spinBtn').addEventListener('click',spin); $('shuffleBtn').addEventListener('click',shuffleNames); $('clearNamesBtn').addEventListener('click',()=>{names=[];renderAll();syncGroupInput();showToast('Daftar nama dikosongkan.','warn');}); $('randomizeGroupsBtn').addEventListener('click',()=>{names=names.map(n=>({...n,group:Math.floor(Math.random()*4),color:groupColor(Math.floor(Math.random()*4))})); names.forEach(n=>n.color=groupColor(n.group));renderAll();showToast('Warna kelompok diacak.','success');});
+    $('importBtn').addEventListener('click',()=>$('fileInput').click()); $('fileInput').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const incoming=normalizeLines(String(reader.result).replace(/,/g,'\n'));names=incoming.map((name,i)=>({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${i}`,name,group:i%4,color:groupColor(i%4)}));rotation=0;syncGroupInput();renderAll();showToast(`${incoming.length} nama berhasil diimpor.`,'success');};reader.readAsText(file);e.target.value='';}); $('exportNamesBtn').addEventListener('click',()=>download('wheelmix-nama.txt',namesToText()));
+    $('savePresetBtn').addEventListener('click',savePreset); $('presetList').addEventListener('click',e=>{const load=e.target.closest('[data-load-preset]');const del=e.target.closest('[data-delete-preset]');if(load)applyPreset(Number(load.dataset.loadPreset));if(del){presets.splice(Number(del.dataset.deletePreset),1);localStorage.setItem('wheelmix-presets',JSON.stringify(presets));renderPresets();}});
+    $('clearHistoryBtn').addEventListener('click',()=>{history=[];renderHistory();showToast('Riwayat pemenang dihapus.');}); $('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;const knob=$('#soundToggle span');$('soundToggle').classList.toggle('bg-emerald-300/25',soundOn);$('soundToggle').classList.toggle('bg-white/10',!soundOn);knob.style.left=soundOn?'22px':'4px';showToast(soundOn?'Efek suara dinyalakan.':'Efek suara dimatikan.');});
+    $('titleInput').addEventListener('input',e=>{sessionTitle=e.target.value.trim()||'Wheel of Names & Groups';$('appTitle').innerHTML=escapeHtml(sessionTitle).replace('&amp;','<span class="text-emerald-300">&amp;</span>');}); $('bgSelect').addEventListener('change',e=>setBackground(e.target.value)); $('fullscreenBtn').addEventListener('click',async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();}catch{showToast('Mode layar penuh tidak tersedia di browser ini.','warn');}}); $('resetBtn').addEventListener('click',()=>{names=demoNames.map((name,i)=>({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${i}`,name,group:i%4,color:palette[i%4]}));history=[];groupResults=[];rotation=0;sessionTitle='Wheel of Names & Groups';$('titleInput').value=sessionTitle;$('appTitle').innerHTML='Wheel of Names <span class="text-emerald-300">&amp;</span> Groups';$('bgSelect').value='midnight';setBackground('midnight');$('groupNamesInput').value='';renderAll();renderGroupResults();showToast('Demo dikembalikan ke kondisi awal.','success');});
+    $('keepWinnerBtn').addEventListener('click',()=>recordWinner(false)); $('removeWinnerBtn').addEventListener('click',()=>recordWinner(true)); $('closeModalBtn').addEventListener('click',closeWinner); $('winnerModal').addEventListener('click',e=>{if(e.target===$('winnerModal'))closeWinner();});
+    qsa('[data-tab]').forEach(tab=>tab.addEventListener('click',()=>{qsa('[data-tab]').forEach(t=>t.classList.toggle('active',t===tab));$('wheelTab').classList.toggle('hidden',tab.dataset.tab!=='wheel');$('groupsTab').classList.toggle('hidden',tab.dataset.tab!=='groups');if(tab.dataset.tab==='groups'&&!$('groupNamesInput').value.trim())syncGroupInput();}));
+    qsa('input[name="ruleMode"]').forEach(r=>r.addEventListener('change',()=>{$('countRule').classList.toggle('hidden',r.value!=='count'||!r.checked);$('sizeRule').classList.toggle('hidden',r.value!=='size'||!r.checked);})); $('syncGroupInputBtn').addEventListener('click',()=>{syncGroupInput();showToast('Daftar roda disalin ke generator kelompok.','success');}); $('generateGroupsBtn').addEventListener('click',generateGroups); $('copyGroupsBtn').addEventListener('click',async()=>{if(!groupResults.length){showToast('Buat hasil kelompok terlebih dahulu.','warn');return;}try{await navigator.clipboard.writeText(groupText());showToast('Hasil kelompok disalin ke clipboard.','success');}catch{download('wheelmix-kelompok.txt',groupText());}}); $('exportGroupsBtn').addEventListener('click',()=>{if(!groupResults.length){showToast('Buat hasil kelompok terlebih dahulu.','warn');return;}download('wheelmix-kelompok.txt',groupText());});
+    window.addEventListener('resize',drawWheel);
+  }
+  syncGroupInput(); renderAll(); bindEvents(); setBackground('midnight');
+})();
+</script>
+</body>
+</html>
