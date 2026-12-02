@@ -252,7 +252,7 @@
     $('toastRoot').appendChild(el); setTimeout(() => el.remove(), 3200);
   }
   function normalizeLines(value) { return value.split(/\r?\n/).map(v => v.trim()).filter(Boolean); }
-  function updateNameTextarea() { $('namesInput').value = names.map(n => n.name).join('\n'); }
+  function updateNameTextarea() { const input = $('namesInput'); const nextValue = names.map(n => n.name).join('\n'); if (input.value === nextValue) return; const focused = document.activeElement === input; const start = input.selectionStart; const end = input.selectionEnd; const scrollTop = input.scrollTop; input.value = nextValue; if (focused) { const nextLength = nextValue.length; input.setSelectionRange(Math.min(start, nextLength), Math.min(end, nextLength)); input.scrollTop = scrollTop; } }
   function namesToText(list = names) { return list.map(n => n.name).join('\n'); }
   function groupColor(group) { return palette[group % palette.length]; }
   function groupLabel(group) { return groupNames[group % groupNames.length]; }
