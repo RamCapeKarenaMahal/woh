@@ -137,7 +137,7 @@
         <label class="label" for="namesInput">Nama, satu baris satu peserta</label>
         <textarea id="namesInput" class="field scrollbar mb-2 min-h-[170px] resize-y p-3 text-sm leading-6" placeholder="Satu nama per baris..."></textarea>
         <div class="mb-4 flex items-center justify-between gap-2 text-[11px]">
-          <span id="inputHint" class="muted">Perubahan tersimpan otomatis di sesi ini.</span>
+          <span id="inputHint" class="muted">Perubahan diterapkan saat selesai mengedit.</span>
           <button id="clearNamesBtn" class="font-bold text-rose-300 hover:text-rose-200">Kosongkan</button>
         </div>
 
@@ -243,6 +243,7 @@
   let confettiFrame = null;
   let sessionTitle = 'Wheel of Names & Groups';
   let colorGroupCount = 4;
+  let namesDirty = false;
 
   function escapeHtml(value) { return String(value).replace(/[&<>'"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', "'":'&#39;', '"':'&quot;' }[c])); }
   function showToast(message, tone = 'default') {
@@ -262,8 +263,10 @@
     const incoming = normalizeLines($('namesInput').value);
     const oldByName = new Map(names.map(n => [n.name.toLowerCase(), n]));
     names = incoming.map((name, i) => { const old = oldByName.get(name.toLowerCase()); return old ? { ...old, name } : { id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${i}`, name, group: i % colorGroupCount, color: groupColor(i % colorGroupCount) }; });
+    namesDirty = false;
     renderAll();
   }
+  function commitNamesInput() { if (namesDirty) syncNamesFromTextarea(); }
   function syncGroupInput() { $('groupNamesInput').value = namesToText(); updateGroupInputCount(); }
   function updateGroupInputCount() { $('groupInputCount').textContent = `${normalizeLines($('groupNamesInput').value).length} peserta`; }
   function renderLegend() {
@@ -315,8 +318,8 @@
   function applyPreset(index) { const p=presets[index]; if(!p)return; names=p.names.map((n,i)=>({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${i}`,...n,color:n.color||groupColor(n.group)})); rotation=0; syncGroupInput(); renderAll(); showToast(`Preset “${p.name}” dimuat.`,'success'); }
   function setBackground(key) { const [a,b]=backgrounds[key]||backgrounds.midnight; document.documentElement.style.setProperty('--bg',a); document.documentElement.style.setProperty('--bg-2',b); }
   function bindEvents() {
-    $('namesInput').addEventListener('input',()=>{ clearTimeout(window._nameTimer); window._nameTimer=setTimeout(syncNamesFromTextarea,250); }); $('groupNamesInput').addEventListener('input',updateGroupInputCount); $('nameRoster').addEventListener('click',e=>{const swatch=e.target.closest('[data-set-group]');if(!swatch)return;const index=Number(swatch.dataset.nameIndex);const group=Number(swatch.dataset.setGroup);if(!names[index])return;names[index].group=group;names[index].color=groupColor(group);renderAll();showToast(`${names[index].name} masuk ${groupLabel(group)}.`,'success');});
-    $('spinBtn').addEventListener('click',spin); $('shuffleBtn').addEventListener('click',shuffleNames); $('clearNamesBtn').addEventListener('click',()=>{names=[];renderAll();syncGroupInput();showToast('Daftar nama dikosongkan.','warn');}); $('applyColorGroupCountBtn').addEventListener('click',()=>{colorGroupCount=clampColorGroupCount($('colorGroupCount').value);$('colorGroupCount').value=colorGroupCount;redistributeColorGroups();showToast(`${colorGroupCount} kelompok warna diterapkan.`,'success');}); $('randomizeGroupsBtn').addEventListener('click',()=>{names=names.map(n=>{const group=Math.floor(Math.random()*colorGroupCount);return {...n,group,color:groupColor(group)};});renderAll();showToast('Warna kelompok diacak.','success');});
+    $('namesInput').addEventListener('input',()=>{namesDirty=true;$('inputHint').textContent='Perubahan diterapkan saat selesai mengedit.';}); $('namesInput').addEventListener('blur',commitNamesInput); $('groupNamesInput').addEventListener('input',updateGroupInputCount); $('nameRoster').addEventListener('click',e=>{const swatch=e.target.closest('[data-set-group]');if(!swatch)return;const index=Number(swatch.dataset.nameIndex);const group=Number(swatch.dataset.setGroup);if(!names[index])return;names[index].group=group;names[index].color=groupColor(group);renderAll();showToast(`${names[index].name} masuk ${groupLabel(group)}.`,'success');});
+    $('spinBtn').addEventListener('click',()=>{commitNamesInput();spin();}); $('shuffleBtn').addEventListener('click',()=>{commitNamesInput();shuffleNames();}); $('clearNamesBtn').addEventListener('click',()=>{commitNamesInput();names=[];renderAll();syncGroupInput();showToast('Daftar nama dikosongkan.','warn');}); $('applyColorGroupCountBtn').addEventListener('click',()=>{commitNamesInput();colorGroupCount=clampColorGroupCount($('colorGroupCount').value);$('colorGroupCount').value=colorGroupCount;redistributeColorGroups();showToast(`${colorGroupCount} kelompok warna diterapkan.`,'success');}); $('randomizeGroupsBtn').addEventListener('click',()=>{commitNamesInput();names=names.map(n=>{const group=Math.floor(Math.random()*colorGroupCount);return {...n,group,color:groupColor(group)};});renderAll();showToast('Warna kelompok diacak.','success');});
     $('importBtn').addEventListener('click',()=>$('fileInput').click()); $('fileInput').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{const incoming=normalizeLines(String(reader.result).replace(/,/g,'\n'));names=incoming.map((name,i)=>({id:crypto.randomUUID?crypto.randomUUID():`${Date.now()}-${i}`,name,group:i%colorGroupCount,color:groupColor(i%colorGroupCount)}));rotation=0;syncGroupInput();renderAll();showToast(`${incoming.length} nama berhasil diimpor.`,'success');};reader.readAsText(file);e.target.value='';}); $('exportNamesBtn').addEventListener('click',()=>download('wheelmix-nama.txt',namesToText()));
     $('savePresetBtn').addEventListener('click',savePreset); $('presetList').addEventListener('click',e=>{const load=e.target.closest('[data-load-preset]');const del=e.target.closest('[data-delete-preset]');if(load)applyPreset(Number(load.dataset.loadPreset));if(del){presets.splice(Number(del.dataset.deletePreset),1);localStorage.setItem('wheelmix-presets',JSON.stringify(presets));renderPresets();}});
     $('clearHistoryBtn').addEventListener('click',()=>{history=[];renderHistory();showToast('Riwayat pemenang dihapus.');}); $('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;const knob=$('#soundToggle span');$('soundToggle').classList.toggle('bg-emerald-300/25',soundOn);$('soundToggle').classList.toggle('bg-white/10',!soundOn);knob.style.left=soundOn?'22px':'4px';showToast(soundOn?'Efek suara dinyalakan.':'Efek suara dimatikan.');});
